@@ -199,14 +199,60 @@ pnpm test:coverage     # Run with coverage report (target: 70%+)
 
 ## Deployment (Vercel)
 
-1. Push to GitHub
-2. Import project in [Vercel](https://vercel.com)
-3. Set environment variables:
-   - `DATABASE_URL` — Vercel Postgres or any hosted PostgreSQL
-   - `OPENAI_API_KEY` — your OpenAI key
-4. Deploy
+The app is ready to deploy on [Vercel](https://vercel.com) with a hosted PostgreSQL database (recommended: [Neon](https://neon.tech) free tier).
 
-> **Note:** For production on Vercel, use a hosted PostgreSQL provider and set `DATABASE_URL`.
+### 1. Create a PostgreSQL database (Neon)
+
+1. Sign up at [neon.tech](https://neon.tech) and create a project
+2. Copy both connection strings from the Neon dashboard:
+   - **Pooled** → `DATABASE_URL` (for serverless app runtime)
+   - **Direct** → `DIRECT_URL` (for Prisma schema push during build)
+
+### 2. Deploy on Vercel
+
+1. Push this repo to GitHub (already done if you cloned from `Therealayus/car-advisor`)
+2. Go to [vercel.com/new](https://vercel.com/new) → **Import** your GitHub repo
+3. Vercel auto-detects Next.js + pnpm from `vercel.json`
+4. Add **Environment Variables** (Production, Preview, Development):
+
+| Variable | Required | Example |
+|----------|----------|---------|
+| `DATABASE_URL` | Yes | `postgresql://...@ep-xxx-pooler.neon.tech/neondb?sslmode=require` |
+| `DIRECT_URL` | Yes | `postgresql://...@ep-xxx.neon.tech/neondb?sslmode=require` |
+| `OPENAI_API_KEY` | No | `sk-...` (fallback parser works without it) |
+| `OPENAI_MODEL` | No | `gpt-4o-mini` |
+
+5. Click **Deploy**
+
+On each deploy, Vercel runs `vercel-build` which:
+- Generates the Prisma client
+- Pushes the schema to your Postgres (`db push`)
+- Seeds/upserts 64 car variants
+- Builds the Next.js app
+
+### 3. Verify deployment
+
+After deploy, open your Vercel URL and try:
+- `SUV under 15 lakh` — general recommendations
+- `Creta` — full variant comparison table
+- `creta vs seltos` — multi-model comparison
+
+### CLI deploy (optional)
+
+```bash
+pnpm dlx vercel login
+pnpm dlx vercel link
+pnpm dlx vercel env add DATABASE_URL
+pnpm dlx vercel env add DIRECT_URL
+pnpm dlx vercel env add OPENAI_API_KEY
+pnpm dlx vercel --prod
+```
+
+### Notes
+
+- **Docker locally, Vercel in production** — same codebase; Docker uses a local Postgres volume, Vercel uses Neon/hosted Postgres
+- **Connection pooling** — `DATABASE_URL` should use Neon's pooled URL on Vercel; `DIRECT_URL` uses the direct URL for migrations
+- **Search history** on Vercel is stored in your hosted Postgres (persists across deploys)
 
 ## Project Structure
 
@@ -241,7 +287,8 @@ car-advisor/
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `DATABASE_URL` | Yes | Postgres connection string (set automatically in Docker) |
+| `DATABASE_URL` | Yes | Postgres connection string (pooled URL on Vercel/Neon) |
+| `DIRECT_URL` | Yes | Direct Postgres URL for Prisma migrations (same as DATABASE_URL for Docker/local) |
 | `OPENAI_API_KEY` | No | OpenAI API key (fallback parser works without) |
 | `OPENAI_MODEL` | No | Model override (default: `gpt-4o-mini`) |
 

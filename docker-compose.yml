@@ -26,6 +26,7 @@ services:
       - "3000:3000"
     environment:
       DATABASE_URL: postgresql://caradvisor:caradvisor@db:5432/caradvisor
+      DIRECT_URL: postgresql://caradvisor:caradvisor@db:5432/caradvisor
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
     depends_on:

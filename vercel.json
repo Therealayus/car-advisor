@@ -1,4 +1,6 @@
 {
-  "buildCommand": "prisma generate && next build",
-  "framework": "nextjs"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "nextjs",
+  "installCommand": "pnpm install",
+  "buildCommand": "pnpm run vercel-build"
 }
