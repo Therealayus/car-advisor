@@ -12,6 +12,8 @@ export interface ParsedRequirements {
   familySize: number | null;
   usage: string | null;
   priority: Priority[];
+  preferredMakes: string[];
+  preferredModels: string[];
   rawQuery: string;
 }
 
@@ -24,5 +26,7 @@ export const DEFAULT_REQUIREMENTS: ParsedRequirements = {
   familySize: null,
   usage: null,
   priority: [],
+  preferredMakes: [],
+  preferredModels: [],
   rawQuery: "",
 };

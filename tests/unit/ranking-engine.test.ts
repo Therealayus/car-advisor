@@ -67,6 +67,8 @@ const requirements: ParsedRequirements = {
   familySize: 5,
   usage: "city",
   priority: ["Safety", "Mileage"],
+  preferredMakes: [],
+  preferredModels: [],
   rawQuery: "safe automatic SUV under 15 lakh",
 };
 
@@ -137,6 +139,8 @@ describe("Ranking Engine", () => {
       familySize: null,
       usage: null,
       priority: [],
+      preferredMakes: [],
+      preferredModels: [],
       rawQuery: "best car",
     };
     const ranked = rankCars(mockCars, minimal, 3);

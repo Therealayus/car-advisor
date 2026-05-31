@@ -26,6 +26,8 @@ const requirements: ParsedRequirements = {
   familySize: null,
   usage: null,
   priority: ["Safety"],
+  preferredMakes: [],
+  preferredModels: [],
   rawQuery: "safe SUV under 15 lakh",
 };
 

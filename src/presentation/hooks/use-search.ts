@@ -14,6 +14,7 @@ export function useSearch() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<SearchErrorResponse | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [inputQuery, setInputQuery] = useState("");
 
   const search = useCallback(async (query: string) => {
     setIsLoading(true);
@@ -35,6 +36,7 @@ export function useSearch() {
       }
 
       setResult(data as SearchResult);
+      setInputQuery("");
       setRefreshKey((k) => k + 1);
     } catch {
       setError({
@@ -47,5 +49,5 @@ export function useSearch() {
     }
   }, []);
 
-  return { result, isLoading, error, search, refreshKey };
+  return { result, isLoading, error, search, refreshKey, inputQuery, setInputQuery };
 }

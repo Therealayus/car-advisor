@@ -14,3 +14,19 @@ export async function GET() {
     return NextResponse.json({ history: [] });
   }
 }
+
+export async function DELETE() {
+  try {
+    const repo = new PrismaSearchHistoryRepository();
+    const deleted = await repo.deleteAll();
+    return NextResponse.json({ success: true, deleted });
+  } catch (error) {
+    logger.error("Failed to clear history", {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return NextResponse.json(
+      { error: "Failed to clear search history." },
+      { status: 500 }
+    );
+  }
+}

@@ -32,6 +32,8 @@ const mockRequirements: ParsedRequirements = {
   familySize: 5,
   usage: "city",
   priority: ["Safety"],
+  preferredMakes: [],
+  preferredModels: [],
   rawQuery: "safe automatic SUV under 15 lakh",
 };
 
@@ -45,17 +47,20 @@ function createMocks(overrides?: {
       if (overrides?.dbError) throw new Error("DB down");
       return Promise.resolve(overrides?.cars ?? [mockCar]);
     }),
+    findByModels: vi.fn().mockResolvedValue([]),
   };
 
   const historyRepo: SearchHistoryRepository = {
     save: vi.fn().mockResolvedValue(undefined),
     findRecent: vi.fn().mockResolvedValue([]),
+    deleteById: vi.fn().mockResolvedValue(true),
+    deleteAll: vi.fn().mockResolvedValue(0),
   };
 
   const parser: RequirementParser = {
     parse: vi.fn().mockImplementation(() => {
       if (overrides?.parserError) throw new Error("AI failed");
-      return Promise.resolve(mockRequirements);
+      return Promise.resolve({ requirements: mockRequirements, usedAI: true });
     }),
   };
 
@@ -81,6 +86,7 @@ describe("SearchService", () => {
     expect(result.recommendations).toHaveLength(1);
     expect(result.recommendations[0].matchScore).toBeGreaterThan(0);
     expect(result.recommendations[0].explanation).toBeTruthy();
+    expect(result.searchMode).toBe("general");
     expect(mocks.historyRepo.save).toHaveBeenCalled();
   });
 
@@ -100,8 +106,8 @@ describe("SearchService", () => {
   it("throws on budget too low", async () => {
     const mocks = createMocks();
     mocks.parser.parse = vi.fn().mockResolvedValue({
-      ...mockRequirements,
-      budgetMax: 200000,
+      requirements: { ...mockRequirements, budgetMax: 200000 },
+      usedAI: false,
     });
 
     const service = new SearchService(
@@ -139,6 +145,32 @@ describe("SearchService", () => {
 
     const result = await service.search("safe SUV under 15 lakh");
     expect(result.recommendations).toHaveLength(1);
+  });
+
+  it("returns variant comparison for model name search", async () => {
+    const cretaCars: Car[] = [
+      { id: "c1", make: "Hyundai", model: "Creta", variant: "E MT", price: 1099000, fuelType: "Petrol", transmission: "Manual", bodyType: "SUV", mileage: 17.4, safetyRating: 4.0, reviewScore: 4.3 },
+      { id: "c2", make: "Hyundai", model: "Creta", variant: "SX DCT", price: 1899000, fuelType: "Petrol", transmission: "Automatic", bodyType: "SUV", mileage: 17.4, safetyRating: 4.5, reviewScore: 4.6 },
+    ];
+    const mocks = createMocks({ cars: cretaCars });
+    mocks.parser.parse = vi.fn().mockResolvedValue({
+      requirements: { ...mockRequirements, preferredModels: ["Creta"], rawQuery: "Hyundai Creta" },
+      usedAI: true,
+    });
+
+    const service = new SearchService(
+      mocks.carRepo,
+      mocks.historyRepo,
+      mocks.parser,
+      mocks.explainer
+    );
+
+    const result = await service.search("Hyundai Creta");
+
+    expect(result.searchMode).toBe("model_comparison");
+    expect(result.modelComparisons).toHaveLength(1);
+    expect(result.modelComparisons![0].variantCount).toBe(2);
+    expect(result.recommendations).toHaveLength(2);
   });
 });
 

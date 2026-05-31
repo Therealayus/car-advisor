@@ -31,7 +31,7 @@ CarAdvisor replaces filters with conversation. Users describe needs in plain Eng
 ┌──▼───┐    ┌────▼────┐    ┌────▼─────┐
 │Domain│    │  Infra  │    │  Infra   │
 │Ranking│   │ OpenAI  │    │ Prisma   │
-│Parser │   │ Logger  │    │ SQLite   │
+│Parser │   │ Logger  │    │ Postgres │
 └──────┘    └─────────┘    └──────────┘
 ```
 
@@ -50,7 +50,7 @@ CarAdvisor replaces filters with conversation. Users describe needs in plain Eng
 |----------|-----------|
 | Frontend | Next.js 15, TypeScript, Tailwind CSS, shadcn/ui |
 | Backend | Next.js API Routes |
-| Database | SQLite + Prisma ORM |
+| Database | PostgreSQL + Prisma ORM (Docker volume) |
 | AI | OpenAI GPT-4o-mini |
 | Testing | Vitest + coverage-v8 |
 | Deployment | Vercel |
@@ -90,12 +90,12 @@ All sub-scores normalized 0–100. Final score is weighted sum, capped at 100.
 
 | Decision | Rationale |
 |----------|-----------|
-| SQLite over Postgres | Zero-config local dev; sufficient for MVP demo |
+| PostgreSQL in Docker | Persistent named volume; survives compose down/up |
 | Regex fallback parser | System works without OpenAI key — critical for evaluators |
 | Template explanations | Graceful degradation; no blank cards on API failure |
 | 40 seeded cars | Realistic dataset without seed script complexity |
 | Single page app | Fastest path to polished UX within 2-3 hour budget |
-| No auth | Out of scope for MVP; search history is device-local via SQLite |
+| No auth | Out of scope for MVP; search history stored in Postgres |
 
 ## Future Improvements
 
@@ -107,29 +107,85 @@ All sub-scores normalized 0–100. Final score is weighted sum, capped at 100.
 - **Streaming Responses** — SSE for progressive card rendering
 - **Multi-language** — Hindi/Hinglish query support
 
-## Local Setup
+## Quick Start — Single Command
+
+**Requirements:** [Docker Desktop](https://docs.docker.com/get-docker/) (Windows / Mac / Linux)
+
+```bash
+# Windows (PowerShell)
+.\scripts\start.ps1
+
+# macOS / Linux
+chmod +x scripts/start.sh && ./scripts/start.sh
+
+# Any system with Docker + pnpm
+pnpm start:all
+```
+
+Open [http://localhost:3000](http://localhost:3000) when containers are ready.
+
+Run the full test suite locally:
+
+```bash
+pnpm check    # TypeScript + tests + lint + production build
+```
+
+## Docker (Recommended — one command)
+
+Runs the app **and** PostgreSQL with a **persistent named volume**. Data survives `docker compose down`; it is only removed if you run `docker compose down -v`.
+
+```bash
+cd car-advisor
+
+# Optional: add your OpenAI key
+cp .env.example .env
+
+# Build and start everything (app + database)
+docker compose up --build
+```
+
+Open [http://localhost:3000](http://localhost:3000)
+
+**Useful commands:**
+
+```bash
+docker compose down          # Stop containers (data kept in volume)
+docker compose up --build    # Start again — search history & cars preserved
+docker compose down -v       # Stop AND delete database volume (fresh start)
+docker compose logs -f app   # Follow app logs
+```
+
+Or via pnpm:
+
+```bash
+pnpm docker:up
+```
+
+## Local Setup (without Docker)
 
 ### Prerequisites
 - Node.js 18+
-- npm
+- pnpm (`corepack enable && corepack prepare pnpm@9.15.4 --activate`)
 
 ### Steps
 
 ```bash
-# Clone and install
 cd car-advisor
-npm install
+pnpm install
 
 # Configure environment
 cp .env.example .env
-# Add your OPENAI_API_KEY to .env (optional — fallback works without it)
+# Set DATABASE_URL and optionally OPENAI_API_KEY
+
+# Start Postgres (if using Docker for DB only)
+docker compose up db -d
 
 # Setup database
-npx prisma db push
-npm run db:seed
+pnpm exec prisma db push
+pnpm db:seed
 
 # Run development server
-npm run dev
+pnpm dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000)
@@ -137,8 +193,8 @@ Open [http://localhost:3000](http://localhost:3000)
 ### Running Tests
 
 ```bash
-npm test              # Run all tests
-npm run test:coverage # Run with coverage report (target: 70%+)
+pnpm test              # Run all tests
+pnpm test:coverage     # Run with coverage report (target: 70%+)
 ```
 
 ## Deployment (Vercel)
@@ -146,11 +202,11 @@ npm run test:coverage # Run with coverage report (target: 70%+)
 1. Push to GitHub
 2. Import project in [Vercel](https://vercel.com)
 3. Set environment variables:
-   - `DATABASE_URL` — use Vercel Postgres or Turso for production SQLite
+   - `DATABASE_URL` — Vercel Postgres or any hosted PostgreSQL
    - `OPENAI_API_KEY` — your OpenAI key
 4. Deploy
 
-> **Note:** For production, migrate from SQLite to a hosted database (Vercel Postgres, PlanetScale, or Turso). Update `DATABASE_URL` accordingly.
+> **Note:** For production on Vercel, use a hosted PostgreSQL provider and set `DATABASE_URL`.
 
 ## Project Structure
 
@@ -185,7 +241,7 @@ car-advisor/
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `DATABASE_URL` | Yes | SQLite connection string (`file:./dev.db`) |
+| `DATABASE_URL` | Yes | Postgres connection string (set automatically in Docker) |
 | `OPENAI_API_KEY` | No | OpenAI API key (fallback parser works without) |
 | `OPENAI_MODEL` | No | Model override (default: `gpt-4o-mini`) |
 

@@ -17,8 +17,20 @@ function createSearchService() {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const query = typeof body.query === "string" ? body.query : "";
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid JSON body.", code: "INVALID_JSON" },
+        { status: 400 }
+      );
+    }
+
+    const query =
+      body && typeof body === "object" && "query" in body && typeof body.query === "string"
+        ? body.query
+        : "";
 
     const service = createSearchService();
     const result = await service.search(query);

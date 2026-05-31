@@ -1,5 +1,6 @@
 import type { Car } from "./car";
 import type { ParsedRequirements } from "./requirements";
+import type { ModelComparison } from "./model-comparison";
 
 export interface ScoredCar {
   car: Car;
@@ -31,4 +32,7 @@ export interface SearchResult {
   parsedRequirements: ParsedRequirements;
   totalCarsEvaluated: number;
   budgetSuggestion?: string;
+  aiPowered: boolean;
+  modelComparisons?: ModelComparison[];
+  searchMode: "general" | "model_comparison";
 }

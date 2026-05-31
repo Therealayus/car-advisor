@@ -19,9 +19,23 @@ function parseBudget(text: string): { min: number | null; max: number | null } {
     max = parseFloat(underMatch[1]) * 100000;
   }
 
-  const croreMatch = text.match(/(?:under|below|upto|up to|max|within)\s*(?:₹|rs\.?|inr)?\s*(\d+(?:\.\d+)?)\s*(?:crore|cr)/i);
+  const croreMatch = text.match(
+    new RegExp(`(?:under|below|upto|up to|max|within)\\s*(?:₹|rs\\.?|inr)?\\s*(\\d+(?:\\.\\d+)?)\\s*(?:crore|cr)`, "i")
+  );
   if (croreMatch) {
     max = parseFloat(croreMatch[1]) * 10000000;
+  }
+
+  if (!max) {
+    let match: RegExpExecArray | null;
+    const croreRegex = new RegExp(CRORE_PATTERN.source, "gi");
+    const croreAmounts: number[] = [];
+    while ((match = croreRegex.exec(text)) !== null) {
+      croreAmounts.push(parseFloat(match[1]) * 10000000);
+    }
+    if (croreAmounts.length > 0) {
+      max = Math.max(...croreAmounts);
+    }
   }
 
   if (!max) {
@@ -108,11 +122,42 @@ function parseUsage(text: string): string | null {
   return null;
 }
 
+const KNOWN_MAKES = ["Maruti", "Hyundai", "Tata", "Mahindra", "Toyota", "Honda", "Kia", "Skoda"];
+const KNOWN_MODELS = [
+  "Swift", "Baleno", "Brezza", "Grand Vitara", "Ertiga", "Fronx", "Ciaz",
+  "i20", "Venue", "Creta", "Verna", "Exter", "Alcazar",
+  "Punch", "Nexon", "Harrier", "Safari", "Altroz", "Tiago",
+  "XUV300", "XUV700", "Scorpio-N", "Thar", "Bolero Neo",
+  "Glanza", "Hyryder", "Innova Crysta", "Fortuner",
+  "Amaze", "City", "Elevate", "WR-V",
+  "Sonet", "Seltos", "Carens", "EV6",
+  "Slavia", "Kushaq", "Kodiaq", "Kylaq",
+];
+
+function parsePreferredBrands(text: string): { makes: string[]; models: string[] } {
+  const lower = text.toLowerCase();
+  const makes = KNOWN_MAKES.filter((m) => lower.includes(m.toLowerCase()));
+  const models = KNOWN_MODELS.filter((m) => lower.includes(m.toLowerCase()));
+
+  // Handle common typos
+  if (/creta|creata/.test(lower) && !models.includes("Creta")) models.push("Creta");
+  if (/seltos/.test(lower) && !models.includes("Seltos")) models.push("Seltos");
+  if (/nexon/.test(lower) && !models.includes("Nexon")) models.push("Nexon");
+  if (/brezza/.test(lower) && !models.includes("Brezza")) models.push("Brezza");
+
+  return { makes: [...new Set(makes)], models: [...new Set(models)] };
+}
+
+export function getModelsFromQuery(query: string): string[] {
+  return parsePreferredBrands(query.trim()).models;
+}
+
 export function parseRequirementsFallback(query: string): ParsedRequirements {
   const trimmed = query.trim();
   if (!trimmed) return { ...DEFAULT_REQUIREMENTS, rawQuery: query };
 
   const budget = parseBudget(trimmed);
+  const brands = parsePreferredBrands(trimmed);
 
   return {
     budgetMax: budget.max,
@@ -123,6 +168,8 @@ export function parseRequirementsFallback(query: string): ParsedRequirements {
     familySize: parseFamilySize(trimmed),
     usage: parseUsage(trimmed),
     priority: parsePriorities(trimmed),
+    preferredMakes: brands.makes,
+    preferredModels: brands.models,
     rawQuery: trimmed,
   };
 }
@@ -154,6 +201,14 @@ export function validateParsedRequirements(data: unknown): ParsedRequirements {
     ? obj.priority.filter((p): p is Priority => typeof p === "string" && PRIORITIES.includes(p as Priority))
     : [];
 
+  const preferredMakes = Array.isArray(obj.preferredMakes)
+    ? obj.preferredMakes.filter((m): m is string => typeof m === "string")
+    : [];
+
+  const preferredModels = Array.isArray(obj.preferredModels)
+    ? obj.preferredModels.filter((m): m is string => typeof m === "string")
+    : [];
+
   return {
     budgetMax: typeof obj.budgetMax === "number" ? obj.budgetMax : null,
     budgetMin: typeof obj.budgetMin === "number" ? obj.budgetMin : null,
@@ -163,6 +218,8 @@ export function validateParsedRequirements(data: unknown): ParsedRequirements {
     familySize: typeof obj.familySize === "number" ? obj.familySize : null,
     usage: typeof obj.usage === "string" ? obj.usage : null,
     priority,
+    preferredMakes,
+    preferredModels,
     rawQuery: typeof obj.rawQuery === "string" ? obj.rawQuery : "",
   };
 }

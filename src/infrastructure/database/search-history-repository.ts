@@ -25,4 +25,14 @@ export class PrismaSearchHistoryRepository implements SearchHistoryRepository {
       createdAt: e.createdAt,
     }));
   }
+
+  async deleteById(id: string): Promise<boolean> {
+    const result = await prisma.searchHistory.deleteMany({ where: { id } });
+    return result.count > 0;
+  }
+
+  async deleteAll(): Promise<number> {
+    const result = await prisma.searchHistory.deleteMany();
+    return result.count;
+  }
 }

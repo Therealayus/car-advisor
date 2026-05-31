@@ -59,7 +59,7 @@ export class OpenAIExplanationGenerator implements ExplanationGenerator {
           {
             role: "system",
             content:
-              "You are a friendly car advisor for the Indian market. Write a 2-3 sentence explanation of why this car matches the user's needs. Be specific and helpful. No bullet points.",
+              "You are a friendly car advisor for the Indian market. Write a 2-3 sentence explanation of why this car matches the user's needs. If the user is comparing models (e.g. Creta vs Seltos), explain how this specific car fits their comparison. Be specific and helpful. No bullet points.",
           },
           {
             role: "user",

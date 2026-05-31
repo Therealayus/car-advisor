@@ -101,6 +101,16 @@ function weightedTotal(breakdown: ScoreBreakdown): number {
   return Math.round(Math.min(100, Math.max(0, total)));
 }
 
+function brandModelBonus(car: Car, requirements: ParsedRequirements): number {
+  let bonus = 0;
+  const makes = requirements.preferredMakes ?? [];
+  const models = requirements.preferredModels ?? [];
+
+  if (makes.some((m) => car.make.toLowerCase().includes(m.toLowerCase()))) bonus += 12;
+  if (models.some((m) => car.model.toLowerCase().includes(m.toLowerCase()))) bonus += 18;
+  return bonus;
+}
+
 export function rankCars(
   cars: Car[],
   requirements: ParsedRequirements,
@@ -109,7 +119,8 @@ export function rankCars(
   const scored = cars
     .map((car) => {
       const breakdown = computeBreakdown(car, requirements);
-      return { car, score: weightedTotal(breakdown), breakdown };
+      const score = Math.min(100, weightedTotal(breakdown) + brandModelBonus(car, requirements));
+      return { car, score, breakdown };
     })
     .sort((a, b) => b.score - a.score);
 
@@ -145,6 +156,10 @@ export function generateProsCons(
 
   if (breakdown.bodyType >= 85) pros.push(`${car.bodyType} body style matches your need`);
   if (breakdown.reviews >= 75) pros.push(`Highly rated (${car.reviewScore}/5 reviews)`);
+
+  if (requirements.preferredModels?.some((m) => car.model.toLowerCase().includes(m.toLowerCase()))) {
+    pros.unshift(`You asked about the ${car.model} — strong match`);
+  }
 
   if (pros.length === 0) pros.push("Balanced overall package");
   if (cons.length === 0 && breakdown.budget < 60) cons.push("Consider if budget allows");

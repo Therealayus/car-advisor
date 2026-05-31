@@ -10,6 +10,11 @@ import {
   generateProsCons,
   suggestBudgetFlexibility,
 } from "@/domain/services/ranking-engine";
+import {
+  buildModelComparisons,
+  isModelNameSearch,
+} from "@/domain/services/model-comparison";
+import { getModelsFromQuery } from "@/domain/services/fallback-parser";
 import { logger } from "@/infrastructure/logging/logger";
 
 export class SearchService {
@@ -27,7 +32,7 @@ export class SearchService {
 
     logger.prompt(query);
 
-    const requirements = await this.parser.parse(query);
+    const { requirements, usedAI } = await this.parser.parse(query);
     logger.aiResponse("parsedRequirements", requirements);
 
     let cars: Awaited<ReturnType<CarRepository["findAll"]>>;
@@ -54,7 +59,15 @@ export class SearchService {
     const ranked = rankCars(cars, requirements, 5);
     logger.ranking(ranked.length, ranked[0]?.score ?? 0);
 
-    if (ranked.length === 0) {
+    const modelNames =
+      requirements.preferredModels.length > 0
+        ? requirements.preferredModels
+        : getModelsFromQuery(query);
+
+    const modelComparisons = buildModelComparisons(cars, modelNames);
+    const isModelSearch = isModelNameSearch(modelNames) && modelComparisons.length > 0;
+
+    if (ranked.length === 0 && !isModelSearch) {
       const suggestion = suggestBudgetFlexibility(cars, requirements, 0);
       throw new SearchError(
         "No cars closely match your requirements. Try adjusting your budget or preferences.",
@@ -63,13 +76,27 @@ export class SearchService {
       );
     }
 
-    const recommendations: Recommendation[] = await Promise.all(
-      ranked.map(async ({ car, score, breakdown }) => {
-        const { pros, cons } = generateProsCons(car, requirements, breakdown);
-        const explanation = await this.explainer.generate(car, requirements, pros, cons);
-        return { car, matchScore: score, pros, cons, explanation, breakdown };
-      })
-    );
+    let recommendations: Recommendation[];
+
+    if (isModelSearch) {
+      const variantCars = modelComparisons.flatMap((mc) => mc.variants.map((v) => v.car));
+      const variantRanked = rankCars(variantCars, requirements, variantCars.length);
+      recommendations = await Promise.all(
+        variantRanked.map(async ({ car, score, breakdown }) => {
+          const { pros, cons } = generateProsCons(car, requirements, breakdown);
+          const explanation = await this.explainer.generate(car, requirements, pros, cons);
+          return { car, matchScore: score, pros, cons, explanation, breakdown };
+        })
+      );
+    } else {
+      recommendations = await Promise.all(
+        ranked.map(async ({ car, score, breakdown }) => {
+          const { pros, cons } = generateProsCons(car, requirements, breakdown);
+          const explanation = await this.explainer.generate(car, requirements, pros, cons);
+          return { car, matchScore: score, pros, cons, explanation, breakdown };
+        })
+      );
+    }
 
     try {
       await this.historyRepo.save(query, requirements);
@@ -90,6 +117,9 @@ export class SearchService {
       parsedRequirements: requirements,
       totalCarsEvaluated: cars.length,
       budgetSuggestion,
+      aiPowered: usedAI,
+      modelComparisons: modelComparisons.length > 0 ? modelComparisons : undefined,
+      searchMode: isModelSearch ? "model_comparison" : "general",
     };
   }
 }
