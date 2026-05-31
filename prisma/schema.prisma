@@ -1,0 +1,32 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Car {
+  id            String @id @default(cuid())
+  make          String
+  model         String
+  variant       String
+  price         Int
+  fuelType      String
+  transmission  String
+  bodyType      String
+  mileage       Float
+  safetyRating  Float
+  reviewScore   Float
+
+  @@index([bodyType])
+  @@index([price])
+}
+
+model SearchHistory {
+  id                 String   @id @default(cuid())
+  query              String
+  parsedRequirements String
+  createdAt          DateTime @default(now())
+}
